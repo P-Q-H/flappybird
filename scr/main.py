@@ -1,7 +1,9 @@
 import pygame
+import os
 from game import Game
 
 def main():
+    os.chdir(os.path.dirname(__file__))  # set working directory to scr/
     pygame.init()
     screen = pygame.display.set_mode((400, 600))
     pygame.display.set_caption("Flappy Bird Day")
