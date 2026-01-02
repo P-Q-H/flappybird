@@ -17,7 +17,7 @@ class Pipe:
 
         # tạo ảnh ống trên bằng cách lật ngược ảnh dưới
         self.image_top = pygame.transform.flip(self.image_bottom, False, True)
-
+        self.passed = False  # Đánh dấu là chim chưa vượt qua ống này
     def update(self):
         self.x -= self.speed
 

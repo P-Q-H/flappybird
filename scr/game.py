@@ -14,72 +14,85 @@ class Game:
         self.clock = pygame.time.Clock()
         self.font = pygame.font.SysFont("Arial", 30)
         self.large_font = pygame.font.SysFont("Arial", 50)
+        
+        # Sửa lỗi AttributeError: Khai báo đầy đủ các biến điều khiển hiệu ứng
+        self.is_shaking = False   
+        self.shake_timer = 0      
+        self.is_invincible = False 
+        self.invincible_timer = 0  
 
-        # trạng thái game
+        # Trạng thái game
         self.state = "MENU"  # MENU, PLAYING, GAME_OVER
 
-        # load assets
-        self.background = pygame.image.load("../assets/images/background-black.png").convert()
-        self.background = pygame.transform.scale(self.background, (self.width, self.height))
-
-        # load số cho điểm
-        self.numbers = []
-        for i in range(10):
-            img = pygame.image.load(f"../assets/images/{i}.png").convert_alpha()
-            self.numbers.append(img)
-
-        # load âm thanh
-        pygame.mixer.init()
-        self.sounds = {
-            'wing': pygame.mixer.Sound("../assets/sound/wing.wav"),
-            'point': pygame.mixer.Sound("../assets/sound/point.wav"),
-            'hit': pygame.mixer.Sound("../assets/sound/hit.wav"),
-            'die': pygame.mixer.Sound("../assets/sound/die.wav"),
-            'swoosh': pygame.mixer.Sound("../assets/sound/swoosh.wav")
-        }
-
-        # high score
+        # Load assets
+        self.load_assets()
+        
+        # High score & Achievements
         self.high_score = self.load_high_score()
+        self.achievements = self.load_achievements()
+        self.new_achievement = None
 
-        # bird types
+        # Bird types & Difficulty
         self.bird_types = ["red", "blue", "yellow"]
         self.selected_bird = 0
-
-        # difficulty
         self.difficulties = ["Easy", "Medium", "Hard"]
         self.selected_difficulty = 1  # Medium
-
-        # menu state
         self.menu_option = 0  # 0: start, 1: select bird, 2: difficulty
 
         self.reset_game()
-
-        # particles
         self.particles = []
 
-        # achievements
-        self.achievements = self.load_achievements()
-        self.new_achievement = None
-        with open("highscore.txt", "w") as f:
-            f.write(str(self.high_score))
+    def load_assets(self):
+        # Background
+        try:
+            self.background = pygame.image.load("../assets/images/background-black.png").convert()
+            self.background = pygame.transform.scale(self.background, (self.width, self.height))
+        except:
+            self.background = pygame.Surface((self.width, self.height))
+            self.background.fill((0, 0, 0))
+
+        # Số cho điểm
+        self.numbers = []
+        for i in range(10):
+            try:
+                img = pygame.image.load(f"../assets/images/{i}.png").convert_alpha()
+                self.numbers.append(img)
+            except:
+                # Nếu thiếu ảnh số thì tạo Surface tạm
+                temp_surf = self.font.render(str(i), True, (255, 255, 255))
+                self.numbers.append(temp_surf)
+
+        # Âm thanh
+        pygame.mixer.init()
+        try:
+            self.sounds = {
+                'wing': pygame.mixer.Sound("../assets/sound/wing.wav"),
+                'point': pygame.mixer.Sound("../assets/sound/point.wav"),
+                'hit': pygame.mixer.Sound("../assets/sound/hit.wav"),
+                'die': pygame.mixer.Sound("../assets/sound/die.wav"),
+                'swoosh': pygame.mixer.Sound("../assets/sound/swoosh.wav")
+            }
+        except:
+            print("Cảnh báo: Không tìm thấy một số file âm thanh.")
+            self.sounds = {}
 
     def load_high_score(self):
+        if not os.path.exists("highscore.txt"): return 0
         try:
             with open("highscore.txt", "r") as f:
                 return int(f.read())
-        except:
-            return 0
+        except: return 0
 
     def save_high_score(self):
         with open("highscore.txt", "w") as f:
             f.write(str(self.high_score))
 
     def load_achievements(self):
+        if not os.path.exists("achievements.txt"): return set()
         try:
             with open("achievements.txt", "r") as f:
                 return set(line.strip() for line in f)
-        except:
-            return set()
+        except: return set()
 
     def save_achievements(self):
         with open("achievements.txt", "w") as f:
@@ -87,27 +100,18 @@ class Game:
                 f.write(ach + "\n")
 
     def check_achievements(self):
-        if self.score >= 1 and "First Pipe" not in self.achievements:
-            self.achievements.add("First Pipe")
-            self.new_achievement = "First Pipe"
-        if self.score >= 10 and "Score 10" not in self.achievements:
-            self.achievements.add("Score 10")
-            self.new_achievement = "Score 10"
-        if self.score >= 50 and "Score 50" not in self.achievements:
-            self.achievements.add("Score 50")
-            self.new_achievement = "Score 50"
-        self.save_achievements()
+        changed = False
+        checks = [(1, "First Pipe"), (10, "Score 10"), (50, "Score 50")]
+        for score_req, name in checks:
+            if self.score >= score_req and name not in self.achievements:
+                self.achievements.add(name)
+                self.new_achievement = name
+                changed = True
+        if changed: self.save_achievements()
 
     def set_difficulty(self):
-        if self.selected_difficulty == 0:  # Easy
-            self.pipe_speed = 2
-            self.gravity = 0.4
-        elif self.selected_difficulty == 1:  # Medium
-            self.pipe_speed = 3
-            self.gravity = 0.5
-        elif self.selected_difficulty == 2:  # Hard
-            self.pipe_speed = 4
-            self.gravity = 0.6
+        diff_settings = {0: (2, 0.4), 1: (3, 0.5), 2: (4, 0.6)}
+        self.pipe_speed, self.gravity = diff_settings[self.selected_difficulty]
         self.bird.gravity = self.gravity
 
     def reset_game(self):
@@ -120,6 +124,8 @@ class Game:
         self.powerups = []
         self.bird_power = None
         self.power_timer = 0
+        self.is_invincible = False
+        self.is_shaking = False
 
     def handle_event(self, event):
         if self.state == "MENU":
@@ -127,36 +133,31 @@ class Game:
                 if event.key == pygame.K_SPACE:
                     if self.menu_option == 0:
                         self.state = "PLAYING"
-                        self.sounds['swoosh'].play()
-                        self.bird = Bird(100, 300, self.bird_types[self.selected_bird])
+                        if 'swoosh' in self.sounds: self.sounds['swoosh'].play()
                         self.set_difficulty()
                     elif self.menu_option == 1:
-                        # cycle bird
                         self.selected_bird = (self.selected_bird + 1) % len(self.bird_types)
-                    elif self.menu_option == 2:
-                        # cycle difficulty
-                        self.selected_difficulty = (self.selected_difficulty + 1) % len(self.difficulties)
-                elif event.key == pygame.K_LEFT:
-                    if self.menu_option == 1:
-                        self.selected_bird = (self.selected_bird - 1) % len(self.bird_types)
-                    elif self.menu_option == 2:
-                        self.selected_difficulty = (self.selected_difficulty - 1) % len(self.difficulties)
-                elif event.key == pygame.K_RIGHT:
-                    if self.menu_option == 1:
-                        self.selected_bird = (self.selected_bird + 1) % len(self.bird_types)
+                        self.bird = Bird(100, 300, self.bird_types[self.selected_bird])
                     elif self.menu_option == 2:
                         self.selected_difficulty = (self.selected_difficulty + 1) % len(self.difficulties)
-                elif event.key == pygame.K_UP:
-                    self.menu_option = (self.menu_option - 1) % 3
-                elif event.key == pygame.K_DOWN:
-                    self.menu_option = (self.menu_option + 1) % 3
+                elif event.key in [pygame.K_UP, pygame.K_DOWN]:
+                    move = -1 if event.key == pygame.K_UP else 1
+                    self.menu_option = (self.menu_option + move) % 3
+                elif event.key in [pygame.K_LEFT, pygame.K_RIGHT]:
+                    move = -1 if event.key == pygame.K_LEFT else 1
+                    if self.menu_option == 1:
+                        self.selected_bird = (self.selected_bird + move) % len(self.bird_types)
+                        self.bird = Bird(100, 300, self.bird_types[self.selected_bird])
+                    elif self.menu_option == 2:
+                        self.selected_difficulty = (self.selected_difficulty + move) % len(self.difficulties)
+
         elif self.state == "PLAYING":
             self.bird.handle_event(event)
             if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
-                self.sounds['wing'].play()
-                # add particles
+                if 'wing' in self.sounds: self.sounds['wing'].play()
                 for _ in range(5):
                     self.particles.append(Particle(self.bird.x, self.bird.y, (255, 255, 0)))
+
         elif self.state == "GAME_OVER":
             if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
                 self.state = "MENU"
@@ -167,61 +168,79 @@ class Game:
             self.bird.update()
             self.frame_count += 1
 
-            # tăng tốc độ theo thời gian
-            if self.frame_count % 600 == 0:  # mỗi 10 giây
-                self.pipe_speed += 0.5
+            # Tăng tốc độ theo thời gian
+            if self.frame_count % 600 == 0: self.pipe_speed += 0.2
 
-            for pipe in self.pipes[:]:  # copy to avoid modification during iteration
-                pipe.speed = self.pipe_speed
-                pipe.update()
-                if pipe.off_screen():
-                    self.pipes.remove(pipe)
-                    self.score += 1
-                    self.sounds['point'].play()
-                    self.check_achievements()
-
-            if len(self.pipes) == 0 or self.pipes[-1].x < 200:
-                gap_y = random.randint(150, 450)
-                self.pipes.append(Pipe(self.width, gap_y))
-                # add powerup randomly
-                if random.random() < 0.1:  # 10% chance
-                    self.powerups.append(PowerUp(self.width, random.randint(200, 400)))
-
-            # update powerups
-            for pu in self.powerups[:]:  # copy
-                pu.update()
-                if pu.off_screen():
-                    self.powerups.remove(pu)
-                elif pu.rect.colliderect(self.bird.get_rect()):
-                    self.powerups.remove(pu)
-                    self.bird_power = "speed"  # example
-                    self.power_timer = 300  # 5 seconds
-                    self.sounds['point'].play()
-
-            # kiểm tra va chạm với pipe
-            for pipe in self.pipes:
-                if pipe.collides_with(self.bird):
-                    self.game_over()
-
-            # kiểm tra va chạm với mặt đất
-            if self.bird.y + self.bird.image.get_height() >= self.ground.y:
-                self.game_over()
-
+            # Cập nhật Ground
             self.ground.speed = self.pipe_speed
             self.ground.update()
 
-            # update power
-            if self.power_timer > 0:
+            # Cập nhật Pipes
+            for pipe in self.pipes[:]:
+                pipe.speed = self.pipe_speed
+                pipe.update()
+                
+                # Tính điểm khi vượt qua ống
+                if not pipe.passed and pipe.x < self.bird.x:
+                    pipe.passed = True
+                    self.score += 1
+                    if 'point' in self.sounds: self.sounds['point'].play()
+                    self.check_achievements()
+
+                if pipe.off_screen(): self.pipes.remove(pipe)
+
+            # Tạo ống mới
+            if len(self.pipes) == 0 or self.pipes[-1].x < self.width - 250:
+                gap_y = random.randint(150, 450)
+                self.pipes.append(Pipe(self.width, gap_y))
+                if random.random() < 0.15: # 15% ra powerup
+                    self.powerups.append(PowerUp(self.width, random.randint(200, 400)))
+
+            # Cập nhật Powerups & Va chạm Powerup
+            for pu in self.powerups[:]:
+                pu.update()
+                if pu.rect.colliderect(self.bird.get_rect()):
+                    self.powerups.remove(pu)
+                    self.is_invincible = True
+                    self.bird_power = "Shield"
+                    self.power_timer = 300 # 5 giây
+                    if 'point' in self.sounds: self.sounds['point'].play()
+                    self.bird.image.set_alpha(150) # Làm mờ chim khi bất tử
+                elif pu.off_screen():
+                    self.powerups.remove(pu)
+
+            # Xử lý thời gian Bất tử
+            if self.is_invincible:
                 self.power_timer -= 1
-                if self.bird_power == "speed":
-                    self.bird.velocity -= 0.1  # extra boost
-            else:
-                self.bird_power = None
+                if self.power_timer <= 0:
+                    self.is_invincible = False
+                    self.bird_power = None
+                    self.bird.image.set_alpha(255)
+
+            # Kiểm tra va chạm Pipe (Chỉ khi không bất tử)
+            if not self.is_invincible:
+                for pipe in self.pipes:
+                    if pipe.collides_with(self.bird):
+                        self.trigger_death()
+
+            # Kiểm tra va chạm mặt đất
+            if self.bird.y + self.bird.image.get_height() >= self.ground.y:
+                self.trigger_death()
+
+            # Update particles
+            for p in self.particles[:]:
+                p.update()
+                if p.alpha <= 0: self.particles.remove(p)
+
+    def trigger_death(self):
+        self.is_shaking = True
+        self.shake_timer = 15
+        self.game_over()
 
     def game_over(self):
-        self.sounds['hit'].play()
-        pygame.time.wait(500)
-        self.sounds['die'].play()
+        if 'hit' in self.sounds: self.sounds['hit'].play()
+        pygame.time.wait(400)
+        if 'die' in self.sounds: self.sounds['die'].play()
         if self.score > self.high_score:
             self.high_score = self.score
             self.save_high_score()
@@ -230,70 +249,77 @@ class Game:
     def draw_score(self, score, x, y):
         score_str = str(score)
         total_width = sum(self.numbers[int(d)].get_width() for d in score_str)
-        start_x = x - total_width // 2
+        curr_x = x - total_width // 2
         for digit in score_str:
             img = self.numbers[int(digit)]
-            self.screen.blit(img, (start_x, y))
-            start_x += img.get_width()
+            self.screen.blit(img, (curr_x, y))
+            curr_x += img.get_width()
 
     def draw(self):
-        # change background based on score
-        if self.score < 10:
-            bg_color = (135, 206, 235)  # day
-        elif self.score < 20:
-            bg_color = (70, 130, 180)  # evening
-        else:
-            bg_color = (25, 25, 112)  # night
+        # Màu nền theo điểm
+        if self.score < 10: bg_color = (135, 206, 235)
+        elif self.score < 20: bg_color = (70, 130, 180)
+        else: bg_color = (25, 25, 112)
         self.screen.fill(bg_color)
 
-        # self.screen.blit(self.background, (0, 0))  # comment out static background
-
         if self.state == "MENU":
-            title_text = self.large_font.render("Flappy Bird", True, (255, 255, 255))
-            self.screen.blit(title_text, (self.width // 2 - title_text.get_width() // 2, 150))
-
-            options = ["Start Game", "Select Bird", "Difficulty"]
-            for i, opt in enumerate(options):
+            # 1. Vẽ tiêu đề Game
+            title = self.large_font.render("FLAPPY BIRD DAY", True, (255, 255, 255))
+            self.screen.blit(title, (self.width//2 - title.get_width()//2, 80))
+            
+            # 2. Danh sách các dòng Menu
+            # Dùng menu_option để biết đang chọn dòng nào để tô màu vàng
+            opts = ["START GAME", "SELECT BIRD", "DIFFICULTY"]
+            
+            for i, opt in enumerate(opts):
+                # Nếu đang chọn dòng này thì tô màu Vàng, không thì màu Trắng
                 color = (255, 255, 0) if i == self.menu_option else (255, 255, 255)
-                text = self.font.render(f"{'> ' if i == self.menu_option else '  '}{opt}", True, color)
-                self.screen.blit(text, (self.width // 2 - text.get_width() // 2, 250 + i * 30))
+                
+                # Hiển thị thêm giá trị cụ thể bên cạnh tiêu đề Menu
+                display_text = opt
+                if i == 1: # Dòng Select Bird
+                    display_text += f": < {self.bird_types[self.selected_bird].upper()} >"
+                elif i == 2: # Dòng Difficulty
+                    display_text += f": < {self.difficulties[self.selected_difficulty].upper()} >"
+                
+                # Thêm dấu mũi tên chỉ vào dòng đang chọn
+                prefix = "> " if i == self.menu_option else "  "
+                menu_render = self.font.render(f"{prefix}{display_text}", True, color)
+                
+                # Vẽ ra màn hình (tọa độ y tăng dần theo i)
+                self.screen.blit(menu_render, (self.width//2 - menu_render.get_width()//2, 220 + i * 50))
 
-            # always show current selections
-            bird_text = self.font.render(f"Current Bird: {self.bird_types[self.selected_bird].capitalize()}", True, (255, 255, 255))
-            self.screen.blit(bird_text, (self.width // 2 - bird_text.get_width() // 2, 340))
-            diff_text = self.font.render(f"Current Difficulty: {self.difficulties[self.selected_difficulty]}", True, (255, 255, 255))
-            self.screen.blit(diff_text, (self.width // 2 - diff_text.get_width() // 2, 370))
-
-        elif self.state == "PLAYING":
+            # 3. Vẽ con chim đang chọn ở giữa để xem trước (Preview)
+            # Điều này giúp Menu sinh động hơn
+            self.bird.x = self.width // 2 - 20
+            self.bird.y = 420
             self.bird.draw(self.screen)
-            for pipe in self.pipes:
-                pipe.draw(self.screen)
-            for pu in self.powerups:
-                pu.draw(self.screen)
-            self.draw_score(self.score, self.width // 2, 50)
+
+            # 4. Hướng dẫn sử dụng
+            hint = self.font.render("Use Arrow Keys to Navigate & Space to Select", True, (200, 200, 200))
+            self.screen.blit(hint, (self.width//2 - hint.get_width()//2, 530))
+        elif self.state == "PLAYING":
+            for pipe in self.pipes: pipe.draw(self.screen)
             self.ground.draw(self.screen)
-            # draw particles
-            for p in self.particles:
-                p.draw(self.screen)
-            # show power
+            for pu in self.powerups: pu.draw(self.screen)
+            self.bird.draw(self.screen)
+            for p in self.particles: p.draw(self.screen)
+            self.draw_score(self.score, self.width // 2, 50)
+            
             if self.bird_power:
-                power_text = self.font.render(f"Power: {self.bird_power}", True, (0, 255, 0))
-                self.screen.blit(power_text, (10, 80))
-            # show new achievement
+                p_text = self.font.render(f"{self.bird_power}: {self.power_timer//60}s", True, (0, 255, 0))
+                self.screen.blit(p_text, (20, 20))
+            
             if self.new_achievement:
-                ach_text = self.font.render(f"Achievement: {self.new_achievement}!", True, (255, 215, 0))
-                self.screen.blit(ach_text, (self.width // 2 - ach_text.get_width() // 2, 100))
-                # reset after a few frames
-                if self.frame_count % 120 == 0:  # 2 seconds
-                    self.new_achievement = None
+                ach_text = self.font.render(f"Unlocked: {self.new_achievement}!", True, (255, 215, 0))
+                self.screen.blit(ach_text, (self.width//2 - ach_text.get_width()//2, 120))
+                if self.frame_count % 180 == 0: self.new_achievement = None
 
         elif self.state == "GAME_OVER":
-            game_over_text = self.large_font.render("Game Over", True, (255, 0, 0))
-            score_text = self.font.render(f"Score: {self.score}", True, (255, 255, 255))
-            high_score_text = self.font.render(f"High Score: {self.high_score}", True, (255, 255, 255))
-            restart_text = self.font.render("Press SPACE to Restart", True, (255, 255, 255))
-
-            self.screen.blit(game_over_text, (self.width // 2 - game_over_text.get_width() // 2, 200))
-            self.screen.blit(score_text, (self.width // 2 - score_text.get_width() // 2, 250))
-            self.screen.blit(high_score_text, (self.width // 2 - high_score_text.get_width() // 2, 280))
-            self.screen.blit(restart_text, (self.width // 2 - restart_text.get_width() // 2, 330))
+            over_text = self.large_font.render("GAME OVER", True, (255, 0, 0))
+            self.screen.blit(over_text, (self.width//2 - over_text.get_width()//2, 180))
+            self.draw_score(self.score, self.width//2, 250)
+            hs_text = self.font.render(f"Best: {self.high_score}", True, (255, 255, 255))
+            self.screen.blit(hs_text, (self.width//2 - hs_text.get_width()//2, 320))
+            res_text = self.font.render("Press SPACE to Menu", True, (200, 200, 200))
+            self.screen.blit(res_text, (self.width//2 - res_text.get_width()//2, 400))
