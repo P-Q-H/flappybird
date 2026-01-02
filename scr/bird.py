@@ -1,4 +1,5 @@
 import pygame
+import os
 
 class Bird:
     def __init__(self, x, y, bird_type="red"):
@@ -10,7 +11,32 @@ class Bird:
         self.animation_time = 0
         self.bird_type = bird_type
 
-        # load base images (red)
+        # load images based on bird_type
+        self.images = []
+        
+        # Check if bird_type is a file path
+        if isinstance(bird_type, str) and bird_type.endswith('.png'):
+            try:
+                # Load single skin image and create animation frames
+                skin_img = pygame.image.load(bird_type).convert_alpha()
+                # Scale down to reasonable bird size (around 34x24 pixels like red bird)
+                skin_img = pygame.transform.scale(skin_img, (34, 24))
+                # Create 3 animation frames from the same image
+                self.images = [skin_img, skin_img, skin_img]
+            except Exception as e:
+                print(f"Error loading skin {bird_type}: {e}")
+                print(f"Current directory: {os.getcwd()}")
+                # Fallback to red bird
+                self.load_default_bird()
+        else:
+            # Load base images (red animation frames)
+            self.load_default_bird()
+
+        self.image_index = 0
+        self.image = self.images[self.image_index]
+
+    def load_default_bird(self):
+        """Load the default red bird animation frames"""
         base_images = [
             pygame.image.load("../assets/images/redbird-upflap.png").convert_alpha(),
             pygame.image.load("../assets/images/redbird-midflap.png").convert_alpha(),
@@ -24,19 +50,15 @@ class Bird:
             "yellow": (255, 255, 0)
         }
 
-        tint_color = colors.get(bird_type, (255, 0, 0))
+        tint_color = colors.get(self.bird_type, (255, 0, 0))
 
-        self.images = []
         for img in base_images:
-            if bird_type == "red":
+            if self.bird_type == "red":
                 self.images.append(img)
             else:
                 tinted = img.copy()
                 tinted.fill(tint_color, special_flags=pygame.BLEND_MULT)
                 self.images.append(tinted)
-
-        self.image_index = 0
-        self.image = self.images[self.image_index]
 
     def handle_event(self, event):
         if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:

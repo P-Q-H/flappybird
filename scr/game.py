@@ -19,8 +19,14 @@ class Game:
         self.state = "MENU"  # MENU, PLAYING, GAME_OVER
 
         # load assets
-        self.background = pygame.image.load("../assets/images/background-black.png").convert()
-        self.background = pygame.transform.scale(self.background, (self.width, self.height))
+        self.bg_day = pygame.image.load("../assets/images/banngay.png").convert()
+        self.bg_evening = pygame.image.load("../assets/images/bandem.png").convert()
+        self.bg_night = pygame.image.load("../assets/images/bandem.png").convert()
+
+        self.bg_day = pygame.transform.scale(self.bg_day, (self.width, self.height))
+        self.bg_evening = pygame.transform.scale(self.bg_evening, (self.width, self.height))
+        self.bg_night = pygame.transform.scale(self.bg_night, (self.width, self.height))
+
 
         # load số cho điểm
         self.numbers = []
@@ -41,9 +47,16 @@ class Game:
         # high score
         self.high_score = self.load_high_score()
 
-        # bird types
-        self.bird_types = ["red", "blue", "yellow"]
+        # bird skins theo ảnh
+        self.bird_types = [
+            "../assets/images/xanhla.png",
+            "../assets/images/vang.png",
+            "../assets/images/mu3.png",
+            "../assets/images/trang.png",
+            "../assets/images/tim.png"
+        ]
         self.selected_bird = 0
+
 
         # difficulty
         self.difficulties = ["Easy", "Medium", "Hard"]
@@ -111,7 +124,7 @@ class Game:
         self.bird.gravity = self.gravity
 
     def reset_game(self):
-        self.bird = Bird(100, 300, self.bird_types[self.selected_bird])
+        self.bird = Bird(100, 300, self.bird_types[self.selected_bird]) # truyền ảnh
         self.pipes = []
         self.score = 0
         self.ground = Ground(self.height - 100, self.width)
@@ -126,41 +139,49 @@ class Game:
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_SPACE:
                     if self.menu_option == 0:
+                        # Start Game
                         self.state = "PLAYING"
                         self.sounds['swoosh'].play()
                         self.bird = Bird(100, 300, self.bird_types[self.selected_bird])
                         self.set_difficulty()
                     elif self.menu_option == 1:
-                        # cycle bird
-                        self.selected_bird = (self.selected_bird + 1) % len(self.bird_types)
+                        # Setup
+                        self.state = "SETUP"
                     elif self.menu_option == 2:
-                        # cycle difficulty
-                        self.selected_difficulty = (self.selected_difficulty + 1) % len(self.difficulties)
-                elif event.key == pygame.K_LEFT:
-                    if self.menu_option == 1:
-                        self.selected_bird = (self.selected_bird - 1) % len(self.bird_types)
-                    elif self.menu_option == 2:
-                        self.selected_difficulty = (self.selected_difficulty - 1) % len(self.difficulties)
-                elif event.key == pygame.K_RIGHT:
-                    if self.menu_option == 1:
-                        self.selected_bird = (self.selected_bird + 1) % len(self.bird_types)
-                    elif self.menu_option == 2:
-                        self.selected_difficulty = (self.selected_difficulty + 1) % len(self.difficulties)
+                        # Exit game
+                        pygame.quit()
+                        exit()
                 elif event.key == pygame.K_UP:
                     self.menu_option = (self.menu_option - 1) % 3
                 elif event.key == pygame.K_DOWN:
                     self.menu_option = (self.menu_option + 1) % 3
+
+        elif self.state == "SETUP":
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_LEFT:
+                    self.selected_bird = (self.selected_bird - 1) % len(self.bird_types)
+                elif event.key == pygame.K_RIGHT:
+                    self.selected_bird = (self.selected_bird + 1) % len(self.bird_types)
+                elif event.key == pygame.K_UP:
+                    self.selected_difficulty = (self.selected_difficulty - 1) % len(self.difficulties)
+                elif event.key == pygame.K_DOWN:
+                    self.selected_difficulty = (self.selected_difficulty + 1) % len(self.difficulties)
+                elif event.key == pygame.K_SPACE:
+                    # Quay lại menu chính sau khi setup xong
+                    self.state = "MENU"
+
         elif self.state == "PLAYING":
             self.bird.handle_event(event)
             if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
                 self.sounds['wing'].play()
-                # add particles
                 for _ in range(5):
                     self.particles.append(Particle(self.bird.x, self.bird.y, (255, 255, 0)))
+
         elif self.state == "GAME_OVER":
             if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
                 self.state = "MENU"
                 self.reset_game()
+
 
     def update(self):
         if self.state == "PLAYING":
@@ -239,12 +260,12 @@ class Game:
     def draw(self):
         # change background based on score
         if self.score < 10:
-            bg_color = (135, 206, 235)  # day
+            self.screen.blit(self.bg_day, (0, 0))
         elif self.score < 20:
-            bg_color = (70, 130, 180)  # evening
+            self.screen.blit(self.bg_evening, (0, 0))
         else:
-            bg_color = (25, 25, 112)  # night
-        self.screen.fill(bg_color)
+            self.screen.blit(self.bg_night, (0, 0))
+
 
         # self.screen.blit(self.background, (0, 0))  # comment out static background
 
@@ -252,17 +273,13 @@ class Game:
             title_text = self.large_font.render("Flappy Bird", True, (255, 255, 255))
             self.screen.blit(title_text, (self.width // 2 - title_text.get_width() // 2, 150))
 
-            options = ["Start Game", "Select Bird", "Difficulty"]
+            options = ["Start Game", "Setup", "Exit"]
             for i, opt in enumerate(options):
                 color = (255, 255, 0) if i == self.menu_option else (255, 255, 255)
                 text = self.font.render(f"{'> ' if i == self.menu_option else '  '}{opt}", True, color)
                 self.screen.blit(text, (self.width // 2 - text.get_width() // 2, 250 + i * 30))
 
-            # always show current selections
-            bird_text = self.font.render(f"Current Bird: {self.bird_types[self.selected_bird].capitalize()}", True, (255, 255, 255))
-            self.screen.blit(bird_text, (self.width // 2 - bird_text.get_width() // 2, 340))
-            diff_text = self.font.render(f"Current Difficulty: {self.difficulties[self.selected_difficulty]}", True, (255, 255, 255))
-            self.screen.blit(diff_text, (self.width // 2 - diff_text.get_width() // 2, 370))
+           
 
         elif self.state == "PLAYING":
             self.bird.draw(self.screen)
@@ -297,3 +314,35 @@ class Game:
             self.screen.blit(score_text, (self.width // 2 - score_text.get_width() // 2, 250))
             self.screen.blit(high_score_text, (self.width // 2 - high_score_text.get_width() // 2, 280))
             self.screen.blit(restart_text, (self.width // 2 - restart_text.get_width() // 2, 330))
+
+        elif self.state == "SETUP":
+            setup_text = self.large_font.render("Setup", True, (255, 255, 255))
+            self.screen.blit(setup_text, (self.width // 2 - setup_text.get_width() // 2, 150))
+
+            bird_name = os.path.basename(self.bird_types[self.selected_bird]).replace("bird_", "").replace(".png", "").capitalize()
+            bird_text = self.font.render(f"Bird: {bird_name}", True, (255, 255, 255))
+            self.screen.blit(bird_text, (self.width // 2 - bird_text.get_width() // 2, 250))
+
+            # Draw bird preview
+            try:
+                preview_img = pygame.image.load(self.bird_types[self.selected_bird]).convert_alpha()
+                # Scale down to larger size for preview (keep aspect ratio)
+                preview_scaled = pygame.transform.scale(preview_img, (68, 48))
+                self.screen.blit(preview_scaled, (self.width // 2 - preview_scaled.get_width() // 2, 275))
+            except:
+                pass
+
+            diff_text = self.font.render(f"Difficulty: {self.difficulties[self.selected_difficulty]}", True, (255, 255, 255))
+            self.screen.blit(diff_text, (self.width // 2 - diff_text.get_width() // 2, 380))
+
+            hints = [
+                "Use ← → to change bird",
+                "Use ↑ ↓ to change difficulty",
+                "Press SPACE to return to menu"
+            ]
+
+            for i, line in enumerate(hints):
+                hint_text = self.font.render(line, True, (255, 255, 0))
+                self.screen.blit(hint_text, (self.width // 2 - hint_text.get_width() // 2, 450 + i * 30))
+
+
