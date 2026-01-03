@@ -181,8 +181,9 @@ class Game:
                         preview_img = img
                     else:
                         preview_img = base
-                print(f"✓ [{i}] Loaded: {bird_path}")
-                print(f"    Original size: {preview_img.get_size()}")
+                print(f"[OK] [{i}] Loaded: {bird_path}")
+                print(f"[ERROR] [{i}] Error loading: {bird_path}")
+
                 
                 # Scale lên để dễ nhìn
                 original_w, original_h = preview_img.get_size()

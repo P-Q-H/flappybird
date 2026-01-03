@@ -2,6 +2,8 @@ import pygame
 import os
 from game import Game
 from utils import ResourceManager, FileManager
+import sys
+sys.stdout.reconfigure(encoding='utf-8')
 
 
 class GameApp:
