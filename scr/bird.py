@@ -13,9 +13,22 @@ class Bird:
 
         # load images based on bird_type
         self.images = []
-        
-        # Check if bird_type is a file path
-        if isinstance(bird_type, str) and bird_type.endswith('.png'):
+
+        # Check if bird_type is a list of file paths (for multi-frame animation)
+        if isinstance(bird_type, list):
+            try:
+                for frame_path in bird_type:
+                    frame_img = pygame.image.load(frame_path).convert_alpha()
+                    # Scale down to reasonable bird size (around 34x24 pixels like red bird)
+                    frame_img = pygame.transform.scale(frame_img, (34, 24))
+                    self.images.append(frame_img)
+            except Exception as e:
+                print(f"Error loading animation frames: {e}")
+                print(f"Current directory: {os.getcwd()}")
+                # Fallback to red bird
+                self.load_default_bird()
+        # Check if bird_type is a single file path
+        elif isinstance(bird_type, str) and bird_type.endswith('.png'):
             try:
                 # Load single skin image and create animation frames
                 skin_img = pygame.image.load(bird_type).convert_alpha()
@@ -81,7 +94,7 @@ class Bird:
         # animation chim
         self.animation_time += 1
         if self.animation_time % 5 == 0:  # thay đổi hình mỗi 5 frame
-            self.image_index = (self.image_index + 1) % 3
+            self.image_index = (self.image_index + 1) % len(self.images)
             self.image = self.images[self.image_index]
 
     def draw(self, screen):

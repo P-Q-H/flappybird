@@ -12,8 +12,8 @@ class Game:
         self.screen = screen
         self.width, self.height = screen.get_size()
         self.clock = pygame.time.Clock()
-        self.font = pygame.font.SysFont("Arial", 30)
-        self.large_font = pygame.font.SysFont("Arial", 50)
+        self.font = pygame.font.SysFont("microsoftsansserif", 30)
+        self.large_font = pygame.font.SysFont("microsoftsansserif", 50)
 
         # trạng thái game
         self.state = "MENU"  # MENU, PLAYING, GAME_OVER
@@ -26,7 +26,6 @@ class Game:
         self.bg_day = pygame.transform.scale(self.bg_day, (self.width, self.height))
         self.bg_evening = pygame.transform.scale(self.bg_evening, (self.width, self.height))
         self.bg_night = pygame.transform.scale(self.bg_night, (self.width, self.height))
-
 
         # load số cho điểm
         self.numbers = []
@@ -47,16 +46,63 @@ class Game:
         # high score
         self.high_score = self.load_high_score()
 
-        # bird skins theo ảnh
-        self.bird_types = [
-            "../assets/images/xanhla.png",
-            "../assets/images/vang.png",
-            "../assets/images/mu3.png",
-            "../assets/images/trang.png",
-            "../assets/images/tim.png"
+        # bird skins theo ảnh động
+        self.bird_types = [    
+            [  #chim đầu đen
+                "../assets/images/denduoi.png",
+                "../assets/images/dengiua.png",
+                "../assets/images/dentren.png"
+            ],
+
+            [  # chim trắng lực yếu
+                "../assets/images/trangduoi.png",
+                "../assets/images/tranggiua.png",
+                "../assets/images/trangtren.png"
+            ],
+
+            [  # chim xanh nước
+                "../assets/images/nuoctren.png",
+                "../assets/images/nuocgiua.png",
+                "../assets/images/nuocduoi.png"
+            ],
+
+            [  # chim nón đỏ lửa
+                "../assets/images/luatren.png",
+                "../assets/images/luagiua.png",
+                "../assets/images/luaduoi.png"
+            ],
+
+            [  # chim tím
+                "../assets/images/timtren.png",
+                "../assets/images/timgiua.png",
+                "../assets/images/timduoi.png"
+            ],  
+            
+            [  # chim nấm
+                "../assets/images/namtren.png",
+                "../assets/images/namgiua.png",
+                "../assets/images/namduoi.png"
+            ],
+
+            [  # chim xanh lá
+                "../assets/images/latren.png",
+                "../assets/images/lagiua.png",
+                "../assets/images/laduoi.png"
+            ]
+
+        ]
+
+        # đặt tên cho các skin chim
+        self.bird_names = [
+            "Phoenix Đen",      # index 0
+            "Thiên Nga Trắng",  # index 1
+            "Chim H2O",    # index 2
+            "Chim Lửa", # index 3
+            "Chim Tím",      # index 4
+            "Chim đầu Nấm của Bá Tuấn",         # index 5
+            "Lá"      # index 6
         ]
         self.selected_bird = 0
-
 
         # difficulty
         self.difficulties = ["Easy", "Medium", "Hard"]
@@ -73,8 +119,6 @@ class Game:
         # achievements
         self.achievements = self.load_achievements()
         self.new_achievement = None
-        with open("highscore.txt", "w") as f:
-            f.write(str(self.high_score))
 
     def load_high_score(self):
         try:
@@ -124,7 +168,7 @@ class Game:
         self.bird.gravity = self.gravity
 
     def reset_game(self):
-        self.bird = Bird(100, 300, self.bird_types[self.selected_bird]) # truyền ảnh
+        self.bird = Bird(100, 300, self.bird_types[self.selected_bird])
         self.pipes = []
         self.score = 0
         self.ground = Ground(self.height - 100, self.width)
@@ -182,7 +226,6 @@ class Game:
                 self.state = "MENU"
                 self.reset_game()
 
-
     def update(self):
         if self.state == "PLAYING":
             self.bird.update()
@@ -192,7 +235,7 @@ class Game:
             if self.frame_count % 600 == 0:  # mỗi 10 giây
                 self.pipe_speed += 0.5
 
-            for pipe in self.pipes[:]:  # copy to avoid modification during iteration
+            for pipe in self.pipes[:]:
                 pipe.speed = self.pipe_speed
                 pipe.update()
                 if pipe.off_screen():
@@ -209,17 +252,17 @@ class Game:
                     self.powerups.append(PowerUp(self.width, random.randint(200, 400)))
 
             # update powerups
-            for pu in self.powerups[:]:  # copy
+            for pu in self.powerups[:]:
                 pu.update()
                 if pu.off_screen():
                     self.powerups.remove(pu)
                 elif pu.rect.colliderect(self.bird.get_rect()):
                     self.powerups.remove(pu)
-                    self.bird_power = "speed"  # example
+                    self.bird_power = "speed"
                     self.power_timer = 300  # 5 seconds
                     self.sounds['point'].play()
 
-            # kiểm tra va chạm với pipe
+            # kiểm tra va chạm với ống
             for pipe in self.pipes:
                 if pipe.collides_with(self.bird):
                     self.game_over()
@@ -235,7 +278,7 @@ class Game:
             if self.power_timer > 0:
                 self.power_timer -= 1
                 if self.bird_power == "speed":
-                    self.bird.velocity -= 0.1  # extra boost
+                    self.bird.velocity -= 0.1
             else:
                 self.bird_power = None
 
@@ -266,9 +309,6 @@ class Game:
         else:
             self.screen.blit(self.bg_night, (0, 0))
 
-
-        # self.screen.blit(self.background, (0, 0))  # comment out static background
-
         if self.state == "MENU":
             title_text = self.large_font.render("Flappy Bird", True, (255, 255, 255))
             self.screen.blit(title_text, (self.width // 2 - title_text.get_width() // 2, 150))
@@ -278,8 +318,6 @@ class Game:
                 color = (255, 255, 0) if i == self.menu_option else (255, 255, 255)
                 text = self.font.render(f"{'> ' if i == self.menu_option else '  '}{opt}", True, color)
                 self.screen.blit(text, (self.width // 2 - text.get_width() // 2, 250 + i * 30))
-
-           
 
         elif self.state == "PLAYING":
             self.bird.draw(self.screen)
@@ -319,18 +357,28 @@ class Game:
             setup_text = self.large_font.render("Setup", True, (255, 255, 255))
             self.screen.blit(setup_text, (self.width // 2 - setup_text.get_width() // 2, 150))
 
-            bird_name = os.path.basename(self.bird_types[self.selected_bird]).replace("bird_", "").replace(".png", "").capitalize()
+            # HIỂN THỊ TÊN CHIM - Lấy từ bird_names
+            bird_name = self.bird_names[self.selected_bird]
             bird_text = self.font.render(f"Bird: {bird_name}", True, (255, 255, 255))
             self.screen.blit(bird_text, (self.width // 2 - bird_text.get_width() // 2, 250))
+            current_bird_type = self.bird_types[self.selected_bird]
+            
+         
 
-            # Draw bird preview
+            # HIỂN THỊ PREVIEW BIRD - HỖ TRỢ CẢ LIST VÀ STRING
             try:
-                preview_img = pygame.image.load(self.bird_types[self.selected_bird]).convert_alpha()
-                # Scale down to larger size for preview (keep aspect ratio)
+                if isinstance(current_bird_type, list):
+                    # Hiển thị frame đầu tiên cho animation birds
+                    preview_img = pygame.image.load(current_bird_type[0]).convert_alpha()
+                else:
+                    # Hiển thị ảnh cho single frame birds
+                    preview_img = pygame.image.load(current_bird_type).convert_alpha()
+                
+                # Scale lớn hơn để preview
                 preview_scaled = pygame.transform.scale(preview_img, (68, 48))
                 self.screen.blit(preview_scaled, (self.width // 2 - preview_scaled.get_width() // 2, 275))
-            except:
-                pass
+            except Exception as e:
+                print(f"Error loading preview: {e}")
 
             diff_text = self.font.render(f"Difficulty: {self.difficulties[self.selected_difficulty]}", True, (255, 255, 255))
             self.screen.blit(diff_text, (self.width // 2 - diff_text.get_width() // 2, 380))
@@ -344,5 +392,3 @@ class Game:
             for i, line in enumerate(hints):
                 hint_text = self.font.render(line, True, (255, 255, 0))
                 self.screen.blit(hint_text, (self.width // 2 - hint_text.get_width() // 2, 450 + i * 30))
-
-
