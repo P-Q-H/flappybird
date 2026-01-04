@@ -1,10 +1,12 @@
 import pygame
 import random
+from gameobject import GameObject  # dùng để kế thừa
 
-class Particle:
+class Particle(GameObject):  # kế thừa từ GameObject
     def __init__(self, x, y, color=(255, 255, 255), size=3, lifetime=20):
-        self.x = x
-        self.y = y
+        super().__init__(x, y, size*2, size*2)  # THÊM
+        
+        # GIỮ NGUYÊN CODE CŨ
         self.color = color
         self.size = size
         self.lifetime = lifetime
@@ -12,6 +14,7 @@ class Particle:
         self.vx = random.uniform(-2, 2)
         self.vy = random.uniform(-2, 2)
 
+    # GIỮ NGUYÊN TẤT CẢ METHODS
     def update(self):
         self.x += self.vx
         self.y += self.vy

@@ -1,7 +1,7 @@
 import pygame
 import random
 import os
-from bird import Bird
+from bird import Bird 
 from pipe import Pipe
 from ground import Ground
 from particle import Particle
@@ -16,9 +16,9 @@ class Game:
         self.large_font = pygame.font.SysFont("microsoftsansserif", 50)
 
         # trạng thái game
-        self.state = "MENU"  # MENU, PLAYING, GAME_OVER
+        self.state = "MENU"  # start, setup, exit
 
-        # load assets
+        #  load backgrounds
         self.bg_day = pygame.image.load("../assets/images/banngay.png").convert()
         self.bg_evening = pygame.image.load("../assets/images/bandem.png").convert()
         self.bg_night = pygame.image.load("../assets/images/bandem.png").convert()
@@ -301,7 +301,7 @@ class Game:
             start_x += img.get_width()
 
     def draw(self):
-        # change background based on score
+        # vẽ background theo điểm số
         if self.score < 10:
             self.screen.blit(self.bg_day, (0, 0))
         elif self.score < 20:
