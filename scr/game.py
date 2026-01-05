@@ -12,15 +12,21 @@ from utils import ResourceManager, FileManager
 class Game:
 
     def __init__(self, screen, resource_manager=None, file_manager=None):
+        self.combo_counter = 0
+        self.last_score_time = 0
+        self.COMBO_THRESHOLD = 6     
+        self.STREAK_LIMIT = 2000  
+        self.bird_power = None
         self.invincible = False
         self.invincible_timer = 0      # tính theo frame
-        self.INVINCIBLE_DURATION = 180 # 3 giây (60 FPS)
+        self.speed_boost = 1.0
+        self.INVINCIBLE_DURATION = 180 
         self.screen = screen
         self.width, self.height = screen.get_size()
         self.clock = pygame.time.Clock()
-        self.font = pygame.font.SysFont("Arial", 30)
-        self.large_font = pygame.font.SysFont("Arial", 50)
-        self.small_font = pygame.font.SysFont("Arial", 20)
+        self.font = pygame.font.SysFont("microsoftsansserif", 30)
+        self.large_font = pygame.font.SysFont("microsoftsansserif", 50)
+        self.small_font = pygame.font.SysFont("microsoftsansserif", 20)
 
         # trạng thái game
         self.state = "MENU"  # MENU, PLAYING, GAME_OVER
@@ -245,7 +251,11 @@ class Game:
         self.go_title_speed = 10
         self.go_anim_done = False
         self.replay_rect = None
-
+    def activate_invincible(self, duration=300, speed=1.5):
+        if not self.invincible:
+            self.invincible = True
+            self.invincible_timer = duration
+            self.speed_boost = speed #btu
     def load_high_score(self):
         return self.file_manager.read_high_score()
 
@@ -456,22 +466,46 @@ class Game:
                 self.pipe_speed += 0.3
 
             for pipe in self.pipes[:]:
-                pipe.speed = self.pipe_speed
+                pipe.speed = self.pipe_speed * self.speed_boost
                 pipe.update()
 
                 if not self.invincible and pipe.collides_with(self.bird):
+                    self.is_shaking = True   # Bật rung
+                    self.shake_timer = 15   
                     self.game_over()
-                    break
+                    
+
 
 
 
                 # score as soon as bird passes the pipe center (more immediate feedback)
+                # Trong hàm update() của lớp Game
                 if not getattr(pipe, 'scored', False) and pipe.x + pipe.width < self.bird.x:
                     pipe.scored = True
                     self.score += 1
-                    self.sounds['point'].play()
-                    # Chỉ kiểm tra achievements; không đổi background theo điểm nữa
-                    self.check_achievements()
+                    
+                    # 1. Phát âm thanh (Dùng check an toàn để không văng game)
+                    if 'point' in self.sounds:
+                        self.sounds['point'].play()
+
+                    # 2. Logic tính toán Combo
+                    now = pygame.time.get_ticks()
+                    if now - self.last_score_time <= self.STREAK_LIMIT:
+                        self.combo_counter += 1
+                    else:
+                        self.combo_counter = 1
+                    self.last_score_time = now
+
+                    # 3. Kích hoạt Hào quang (Bất tử)
+                    if self.combo_counter >= 5:
+                        self.invincible = True
+                        self.invincible_timer = 180  # 5 giây (60fps * 5)
+                        # TỰ ĐỘNG TĂNG TỐC KHI CÓ HÀO QUANG (Nếu bạn muốn)
+                        # self.speed_boost = 2.0 
+                        self.combo_counter = 0
+                        if 'swoosh' in self.sounds:
+                            self.sounds['swoosh'].play()
+                        print("HÀO QUANG RỰC RỠ: KÍCH HOẠT BẤT TỬ!")
                 # remove pipes when fully off screen
                 if pipe.off_screen():
                     self.pipes.remove(pipe)
@@ -533,19 +567,24 @@ class Game:
                     self.powerups.append(PowerUp(self.width, random.randint(200, 400), resource_manager=self.resource_manager))
 
             # update powerups
-            for pu in self.powerups[:]:
-                pu.update()
-                if pu.off_screen():
+            for pu in self.powerups:
+                pu.x -= self.pipe_speed * self.speed_boost
+                if hasattr(pu, 'rect'):
+                    pu.rect.x = pu.x
+                if pu.x < -50:
                     self.powerups.remove(pu)
+                    self.sounds['swoosh'].play()
                 elif pu.rect.colliderect(self.bird.get_rect()):
                     self.powerups.remove(pu)
-
-                    # ===== BẤT TỬ 5 GIÂY =====
-                    self.invincible = True
-                    self.invincible_timer = 300   # 5s, KHÔNG cộng dồn
-
-                    self.speed_boost = 1.5
+                    self.speed_boost = 2.0   # Tăng tốc độ game lên gấp đôi
+                    self.power_timer = 300        # Hiệu ứng kéo dài 5 giây (300 frames)
                     self.sounds['point'].play()
+            if self.speed_boost > 1.0:
+                self.power_timer -= 1
+                if self.power_timer <= 0:
+                    self.speed_boost = 1.0
+                
+            
 
                     
 
@@ -553,21 +592,16 @@ class Game:
 
             # kiểm tra va chạm với pipe
             if not self.invincible:
+                # 1. Kiểm tra va chạm với Ống
+                for pipe in self.pipes:
+                    if pipe.collides_with(self.bird):
+                        self.game_over()
+                
+                # 2. Kiểm tra Chạm Đất
                 if self.bird.y + self.bird.image.get_height() >= self.ground.y:
                     self.game_over()
-
-
-
-            # kiểm tra va chạm với mặt đất
-            if not self.invincible:
-                if self.bird.y + self.bird.image.get_height() >= self.ground.y:
-                    if not self.invincible:
-                        print("INVINCIBLE:", self.invincible)
-
-                        self.game_over()
-
-
-            self.ground.speed = self.pipe_speed
+            
+            self.ground.speed = self.pipe_speed * self.speed_boost
             self.ground.update()
 
             # update power
@@ -589,8 +623,9 @@ class Game:
                 if p.is_dead():
                     self.particles.remove(p)
 
-    def game_over(self):
-        if self.invincible:
+    def game_over(self, force=False):
+
+        if self.invincible and not force:
             return #
         self.state = "GAME_OVER"
         self.sounds['hit'].play()
@@ -739,6 +774,15 @@ class Game:
                 pu.draw(self.screen)
             self.draw_score(self.score, self.width // 2, 50)
             self.ground.draw(self.screen)
+
+            if self.speed_boost > 1.0:
+                # Tính số giây còn lại
+                seconds_left = (self.power_timer + 59) // 60
+                
+                # Vẽ chữ "POWER UP" màu cam rực rỡ
+                power_txt = self.font.render(f"SPEED BOOST: {seconds_left}s", True, (255, 140, 0))
+                # Vẽ ở giữa phía dưới điểm số một chút
+                self.screen.blit(power_txt, (self.width // 2 - power_txt.get_width() // 2, 110))
             # draw particles
             for p in self.particles:
                 p.draw(self.screen)
@@ -977,6 +1021,7 @@ class Game:
                 self.screen.blit(hint_text, (self.width // 2 - hint_text.get_width() // 2, hint_y_start + 40 + i * 25))
         # show invincibility timer if active battu 
         if self.invincible:
+            pygame.draw.circle(self.screen, (255, 255, 0), (int(self.bird.x), int(self.bird.y)), 40, 2)
             seconds_left = (self.invincible_timer + 59) // 60
             font = pygame.font.Font(None, 32)
             text = font.render(

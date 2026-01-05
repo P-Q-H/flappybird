@@ -24,6 +24,7 @@ class Pipe:
 
     def update(self):
         self.x -= self.speed
+        
 
     def off_screen(self):
         return self.x + self.width < 0
